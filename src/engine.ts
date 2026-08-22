@@ -49,6 +49,16 @@ const DEFAULT_MAX_TOKENS = 2048;
 // Sentinel object that marks the end of a token stream.
 const STREAM_DONE = Symbol("stream-done");
 
+// Reasoning models close their private reasoning block with this tag. Anything
+// before it is scratch work, not the answer.
+const THINK_CLOSE = "</think>";
+
+function stripThinking(text: string): string {
+  const end = text.indexOf(THINK_CLOSE);
+  if (end === -1) return text;
+  return text.slice(end + THINK_CLOSE.length).replace(/^\n+/, "");
+}
+
 export class Engine {
   private _llama: Llama | null = null;
   private _loaded: Map<string, LoadedModel> = new Map();
@@ -139,7 +149,7 @@ export class Engine {
         maxTokens: options.maxTokens ?? DEFAULT_MAX_TOKENS,
       });
 
-      return response;
+      return stripThinking(response);
     } finally {
       sequence.dispose();
     }
@@ -151,6 +161,9 @@ export class Engine {
   // prompt() runs. This bridges that callback into an async generator with
   // a promise queue: the callback pushes chunks and wakes the consumer,
   // the consumer drains the queue and sleeps until the next push.
+  //
+  // Chunks are held back until the reasoning block closes, so a caller never
+  // receives scratch work it would have to walk back.
   async *stream(
     alias: string,
     message: string | ChatMessage[],
@@ -200,6 +213,10 @@ export class Engine {
         push(STREAM_DONE);
       });
 
+    let buffer = "";
+    let pastThinking = false;
+    let emitted = false;
+
     try {
       while (true) {
         while (queue.length === 0) {
@@ -212,7 +229,33 @@ export class Engine {
         if (item === STREAM_DONE) {
           break;
         }
-        yield item;
+
+        if (pastThinking) {
+          let chunk = item;
+          if (!emitted) {
+            chunk = chunk.replace(/^\n+/, "");
+            if (!chunk) continue;
+            emitted = true;
+          }
+          yield chunk;
+          continue;
+        }
+
+        buffer += item;
+        const end = buffer.indexOf(THINK_CLOSE);
+        if (end !== -1) {
+          const tail = buffer.slice(end + THINK_CLOSE.length).replace(/^\n+/, "");
+          buffer = "";
+          pastThinking = true;
+          if (tail) {
+            emitted = true;
+            yield tail;
+          }
+        }
+      }
+
+      if (!pastThinking && buffer) {
+        yield buffer;
       }
 
       await generation;

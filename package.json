@@ -1,6 +1,6 @@
 {
   "name": "@3thfloor/engine",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Local AI inference SDK. npm install, load, chat.",
   "author": "Justin Bench <justin.bench@gmail.com>",
   "license": "PolyForm-Noncommercial-1.0.0",
@@ -16,7 +16,9 @@
       "types": "./dist/index.d.ts"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc && tsc -p tsconfig.cjs.json && node -e \"require('fs').writeFileSync('dist/cjs/package.json',JSON.stringify({type:'commonjs'}))\"",
     "dev": "tsc --watch",
@@ -29,7 +31,20 @@
     "typescript": "^5.4.0",
     "@types/node": "^20.0.0"
   },
-  "engines": { "node": ">=18.0.0" },
-  "keywords": ["llm", "ai", "inference", "local", "gguf", "llama", "embedding"],
-  "repository": { "type": "git", "url": "https://github.com/3thfloor/laconic" }
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "llm",
+    "ai",
+    "inference",
+    "local",
+    "gguf",
+    "llama",
+    "embedding"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/3thfloor/laconic"
+  }
 }
